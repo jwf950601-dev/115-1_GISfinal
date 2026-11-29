@@ -1,14 +1,11 @@
-# 平日尖峰（臺灣時間 07:00–10:00、17:00–20:00）每 15 分鐘抓一次 YouBike 與雨量，寫進 Supabase。
-# GitHub 的排程是 UTC，臺灣時間要減 8 小時；排程可能延遲幾分鐘，資料時間以寫入的 fetched_at 為準。
+# 平日尖峰（臺灣時間 07:00–10:00、17:00–20:00）每 15 分鐘抓一次 YouBike，寫進 Supabase。
+# 由 cron-job.org 準時呼叫 GitHub API（workflow_dispatch）觸發，crontab：*/15 7-9,17-19 * * 1-5（Asia/Taipei）。
+# 不用 GitHub 內建的 schedule：2026-11 實測每條排程每天只跑一次、還延遲 3～7 小時，全落在尖峰外。
 # 每月約 6 小時 × 4 次 × 22 個平日 ≈ 528 次（TDX 基礎服務每 1,500 次扣 1 點，資料量另計）。
 name: fetch-snapshot
 
 on:
-  schedule:
-    - cron: "*/15 23 * * 0-4"     # 臺灣 07:00–07:45（週一到週五）
-    - cron: "*/15 0,1 * * 1-5"    # 臺灣 08:00–09:45
-    - cron: "*/15 9-11 * * 1-5"   # 臺灣 17:00–19:45
-  workflow_dispatch: {}            # 也可以在 Actions 頁面手動執行一次
+  workflow_dispatch: {}            # cron-job.org 觸發；也可以在 Actions 頁面手動執行一次
 
 jobs:
   fetch:

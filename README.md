@@ -69,14 +69,15 @@ pytest
 ## 部署
 
 1. **Supabase**：建立專案 → SQL Editor 貼上 `db/schema.sql` 執行 → 按「Connect」複製 **Connection pooler** 的連線字串（直接連線可能只支援 IPv6，GitHub Actions 與 Render 會連不上）。
-2. **GitHub**：Settings → Secrets and variables → Actions，新增 `TDX_CLIENT_ID`、`TDX_CLIENT_SECRET`、`CWA_API_KEY`、`DATABASE_URL`。Actions 頁面可以手動執行 `fetch-snapshot` 測試一次。
-3. **Render**：New → Blueprint，選這個 repo（讀 `render.yaml`）→ 在 Environment 填入同樣四個值。
-4. **自訂網域（選用）**：GitHub Student Developer Pack 的免費網域 → Render 的 Settings → Custom Domains。
+2. **GitHub**：Settings → Secrets and variables → Actions，新增 `TDX_CLIENT_ID`、`TDX_CLIENT_SECRET`、`DATABASE_URL`。Actions 頁面可以手動執行 `fetch-snapshot` 測試一次。
+3. **定時觸發（cron-job.org）**：GitHub 內建排程實測會延遲數小時、一天只跑一次，所以改由 cron-job.org 準時呼叫 `POST https://api.github.com/repos/<帳號>/<repo>/actions/workflows/fetch.yml/dispatches`（body `{"ref":"main"}`），crontab `*/15 7-9,17-19 * * 1-5`、時區 Asia/Taipei。Header `Authorization: Bearer <權杖>` 用 fine-grained token，只開這個 repo 的 Actions：Read and write；權杖只存在 cron-job.org，不放進專案。
+4. **Render**：New → Blueprint，選這個 repo（讀 `render.yaml`）→ 在 Environment 填入同樣三個值。
+5. **自訂網域（選用）**：GitHub Student Developer Pack 的免費網域 → Render 的 Settings → Custom Domains。
 
 ## 金鑰與點數
 
 - 金鑰只放在 `.env`（本機）、GitHub Secrets、Render Environment，**不寫進程式碼、不 commit**。
-- 全系統只有 GitHub Actions 定時呼叫 TDX：平日 6 小時 × 每小時 4 次 × 22 天 ≈ 528 次／月。公車到站是使用者按了才查，次數另計；每次都記在 `api_log`，每週與 TDX 會員中心對帳。
+- 全系統只有 GitHub Actions（cron-job.org 觸發）定時呼叫 TDX：平日 6 小時 × 每小時 4 次 × 22 天 ≈ 528 次／月。公車到站是使用者按了才查，次數另計；每次都記在 `api_log`，每週與 TDX 會員中心對帳。
 
 ## 資料來源與授權
 
