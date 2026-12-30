@@ -27,6 +27,7 @@ h1 { font-size: 1.6rem; margin: 0; } h2 { font-size: 1rem; margin: 0; } h3 { fon
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 24px; }
 .lead { max-width: 66ch; color: var(--muted); margin-top: 4px; }
 .status.rain { color: var(--rain); font-weight: 600; }
+.status.snap { color: var(--short); font-weight: 600; }   /* 快照模式或 TDX 失敗 */
 
 .main { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 14px; align-items: start; }
 @media (max-width: 920px) { .main { grid-template-columns: minmax(0, 1fr); } }

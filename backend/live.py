@@ -2,9 +2,11 @@
 
 資料來源的優先順序：
 1. 資料庫（GitHub Actions 尖峰每 15 分鐘寫入）：最新快照在 20 分鐘內就用它；預估與可靠度都由歷史計算。
-2. 資料庫的快照太舊（離峰、假日）或沒有資料庫，但有 TDX 金鑰：App 自己抓，所有使用者共用 15 分鐘快取。
-3. 兩者都沒有：回傳空的，前端顯示「沒有即時資料」。
+2. 資料庫的快照太舊（離峰、假日）或沒有資料庫，但有 TDX 金鑰：有人看才抓，所有使用者共用 15 分鐘快取。
+3. 快照模式：LIVE_MODE=snapshot（手動切換）、TDX 呼叫失敗、或沒有金鑰（開發模式）時，
+   改讀資料庫裡最新一份快照；資料庫也沒有就讀 repo 裡的備援快照 youbike_snapshot.json。
 """
+import json
 import threading
 import time
 from datetime import datetime
@@ -13,9 +15,12 @@ from zoneinfo import ZoneInfo
 from . import config, db, tdx
 
 TAIPEI = ZoneInfo("Asia/Taipei")
-_cache = {"data": {}, "time": None, "fetched": 0.0, "tdx_at": 0.0, "source": "none", "error": None}
+_cache = {"data": {}, "time": None, "fetched": 0.0, "tdx_at": 0.0, "source": "none", "mode": "live", "error": None}
 _lock = threading.Lock()
 DB_FRESH_SEC = 20 * 60     # 資料庫快照超過這個時間就不算即時（排程只在平日尖峰跑）
+SNAPSHOT_FILE = config.APP_DATA / "youbike_snapshot.json"   # preprocess/09 產生，跟著 repo 部署
+# 只取網站用得到的欄位（$select），傳輸量比較小
+BIKE_SELECT = "StationUID,ServiceStatus,AvailableRentBikes,AvailableReturnBikes,AvailableRentBikesDetail,UpdateTime"
 
 
 def electric(r):
@@ -26,11 +31,38 @@ def electric(r):
     return d.get("ElectricBikes") if isinstance(d, dict) else None
 
 
-def _from_tdx():
-    rows = tdx.get_json(f"/v2/Bike/Availability/City/{config.CITY}")
+def to_rows(rows):
+    """TDX 回傳的清單 → {StationUID: {rent, rent_e, ret, status, update}}。"""
     # 欄位依 TDX Swagger（公共運輸-自行車 v2）：ServiceStatus 0＝停止營運、1＝正常營運、2＝暫停營運
     return {r["StationUID"]: {"rent": r.get("AvailableRentBikes"), "rent_e": electric(r), "ret": r.get("AvailableReturnBikes"),
                               "status": r.get("ServiceStatus"), "update": r.get("UpdateTime")} for r in rows}
+
+
+def _from_tdx():
+    return to_rows(tdx.get_json(f"/v2/Bike/Availability/City/{config.CITY}", {"$select": BIKE_SELECT}))
+
+
+def _from_file():
+    """repo 裡的備援快照：{"time": ISO 時間, "stations": {StationUID: {...}}}。"""
+    if not SNAPSHOT_FILE.exists():
+        return {}, None
+    j = json.loads(SNAPSHOT_FILE.read_text(encoding="utf-8"))
+    return j["stations"], j["time"]
+
+
+def _use_snapshot(reason):
+    """切到快照模式：先用資料庫最新一份（不論多舊），資料庫沒有或連不上就用 repo 的備援快照。"""
+    data, t, source = {}, None, "none"
+    if db.enabled():
+        try:
+            data, t = _from_db()
+            source = "snapshot-db"
+        except Exception as e:
+            reason += f"；資料庫也讀不到（{type(e).__name__}）"
+    if not data:
+        data, t = _from_file()
+        source = "snapshot-file" if data else "none"
+    _cache.update(data=data, time=t, source=source, mode="snapshot", error=reason)
 
 
 def _from_db():
@@ -49,18 +81,32 @@ def latest():
         if now - _cache["fetched"] < 60 and _cache["data"]:
             return _cache
         _cache["fetched"] = now
-        try:
-            if db.enabled():
+        if config.LIVE_MODE == "snapshot":
+            _use_snapshot("快照模式（手動切換，不呼叫 TDX）")
+            return _cache
+        if db.enabled():
+            try:
                 data, t = _from_db()
                 if t and now - datetime.fromisoformat(t).timestamp() < DB_FRESH_SEC:
-                    _cache.update(data=data, time=t, source="database", error=None)
+                    _cache.update(data=data, time=t, source="database", mode="live", error=None)
                     return _cache
+            except Exception:                        # 資料庫連不上：不影響直接向 TDX 抓
+                pass
+        try:
+            if not tdx.has_key():
+                _use_snapshot("開發模式（沒有 TDX 金鑰）")
+                return _cache
             # TDX 的快取另外計時：手上已經是 15 分鐘內抓的 TDX 資料就不再呼叫
-            if tdx.has_key() and (_cache["source"] != "tdx" or now - _cache["tdx_at"] > config.LIVE_CACHE_SEC):
+            if _cache["source"] != "tdx" or now - _cache["tdx_at"] > config.LIVE_CACHE_SEC:
                 _cache.update(data=_from_tdx(), time=datetime.now(TAIPEI).isoformat(), source="tdx",
-                              tdx_at=now, error=None)
-        except Exception as e:                       # 更新失敗：沿用上一份，並讓前端知道
-            _cache["error"] = f"{type(e).__name__}: {e}"
+                              tdx_at=now, mode="live", error=None)
+        except Exception as e:
+            # 呼叫失敗（例如額度用完被停用）：手上的 TDX 資料還在 30 分鐘內就沿用，否則切到快照
+            msg = f"TDX 無法取得（{type(e).__name__}）"
+            if _cache["source"] == "tdx" and now - _cache["tdx_at"] < 30 * 60:
+                _cache["error"] = msg + "，沿用上一份資料"
+            else:
+                _use_snapshot(msg + "，改用快照")
         return _cache
 
 

@@ -7,7 +7,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from backend import config, db, tdx, weather
-from backend.live import electric
+from backend.live import BIKE_SELECT, electric
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 
@@ -18,7 +18,7 @@ def main():
     now = datetime.now(TAIPEI)
 
     path = f"/v2/Bike/Availability/City/{config.CITY}"
-    rows = tdx.get_json(path)
+    rows = tdx.get_json(path, {"$select": BIKE_SELECT})
     db.execute_many(
         "insert into bike_snapshot (fetched_at, station_uid, rent, rent_e, ret, service_status, update_time) "
         "values (%s, %s, %s, %s, %s, %s, %s) on conflict do nothing",

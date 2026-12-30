@@ -28,7 +28,7 @@ class TripRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "tdx_key": tdx.has_key(), "database": bool(config.DATABASE_URL), "cwa_key": bool(config.CWA_API_KEY)}
+    return {"ok": True, "tdx_key": tdx.has_key(), "database": bool(config.DATABASE_URL), "live_mode": config.LIVE_MODE}
 
 
 @app.get("/api/geocode")
@@ -65,8 +65,16 @@ def api_trip(req: TripRequest):
                 m["reliability"] = live.reliability(m["borrow"]["uid"], m["give"]["uid"])
     meta = live.latest()
     result["meta"] = {"rain": rain, "live_time": meta.get("time"), "live_source": meta.get("source"),
-                      "live_error": meta.get("error")}
+                      "live_mode": meta.get("mode"), "live_error": meta.get("error")}
     return result
+
+
+@app.get("/api/live")
+def api_live():
+    """YouBike 資料的時間、來源與模式（頁面一打開就顯示；有人看才抓，全站共用快取）。"""
+    meta = live.latest()
+    return {"live_time": meta.get("time"), "live_source": meta.get("source"), "live_mode": meta.get("mode"),
+            "live_error": meta.get("error"), "stations": len(meta.get("data") or {})}
 
 
 @app.get("/api/weather")
@@ -75,10 +83,20 @@ def api_weather(lat: float, lon: float):
 
 
 @app.get("/api/bus/eta")
-def api_bus_eta(stop_uid: str = Query(min_length=3, max_length=40)):
+def api_bus_eta(stop_uid: str = Query(min_length=3, max_length=400)):
+    """使用者按了「查到站時間」才查；stop_uid 可以是同一站牌的多個 StopUID，以逗號分隔。"""
+    if config.LIVE_MODE == "snapshot":
+        raise HTTPException(503, "快照模式：不查公車即時到站")
     if not tdx.has_key():
         raise HTTPException(503, "伺服器沒有設定 TDX 金鑰")
-    return bus.eta(stop_uid)
+    uids = bus.parse_uids(stop_uid)
+    if not uids:
+        raise HTTPException(422, "站牌代碼格式不正確")
+    try:
+        return bus.eta(uids)
+    except requests.RequestException as e:
+        code = getattr(e.response, "status_code", None) or type(e).__name__
+        raise HTTPException(502, f"TDX 查詢失敗（{code}）")
 
 
 @app.get("/api/stations")

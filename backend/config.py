@@ -14,6 +14,9 @@ TDX_CLIENT_ID = os.getenv("TDX_CLIENT_ID", "")
 TDX_CLIENT_SECRET = os.getenv("TDX_CLIENT_SECRET", "")
 CWA_API_KEY = os.getenv("CWA_API_KEY", "")
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+# live：即時（預設）；snapshot：快照模式，不呼叫 TDX，只讀資料庫最新快照或 repo 裡的備援快照。
+# 12/31 是額度最後一天，點數用到 105% 會被停用：到時在 Render Environment 設 LIVE_MODE=snapshot 即可切換。
+LIVE_MODE = os.getenv("LIVE_MODE", "live").strip().lower()
 NOMINATIM_UA = os.getenv("NOMINATIM_USER_AGENT", "lastmile-taipei-course-project")
 
 CITY = "Taipei"            # TDX 的縣市代碼

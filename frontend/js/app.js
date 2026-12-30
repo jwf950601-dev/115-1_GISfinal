@@ -232,11 +232,19 @@ function drawMap() {
   }
   state.pts.forEach((p, k) => p && L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "pt-icon", iconSize: [0, 0], html: `<span class="pin ${role(k)}">${pin(k)}</span>` }) }).bindTooltip(p.label).addTo(layer));
 }
+// 資料時間與來源；快照模式或 TDX 失敗時明白寫出來
+const SOURCE = { tdx: "TDX 即時", database: "TDX，尖峰排程快照", "snapshot-db": "資料庫裡最新的快照", "snapshot-file": "備援快照", none: "沒有資料" };
+function liveText(m) {
+  const t = m.live_time ? `${m.live_time.slice(5, 10).replace("-", "/")} ${m.live_time.slice(11, 16)}` : "—";
+  const src = SOURCE[m.live_source] || m.live_source;
+  if (m.live_mode === "snapshot") return `快照模式 · YouBike 資料時間 ${t}（${src}）· ${m.live_error || ""}`;
+  return `YouBike 資料時間 ${t}（${src}）${m.live_error ? ` · ${m.live_error}` : ""}`;
+}
 function render() {
   renderPanel(); drawMap();
-  const m = state.trip && state.trip.meta;
-  $("status").textContent = m ? `${m.rain ? "下雨中" : "沒有下雨"} · 即時資料 ${m.live_time ? m.live_time.slice(11, 16) : "沒有"}（${m.live_source}）` : "";
-  $("status").className = "status small" + (m && m.rain ? " rain" : "");
+  const m = (state.trip && state.trip.meta) || state.live;
+  $("status").textContent = m ? liveText(m) : "";
+  $("status").className = "status small" + (m && (m.live_mode === "snapshot" || m.live_error) ? " snap" : "");
   setRain(!!(m && m.rain));
 }
 
@@ -284,4 +292,5 @@ map.on("click", e => setPoint(state.active, e.latlng.lat, e.latlng.lng, ""));
 window.addEventListener("resize", () => setRain(!!(state.trip && state.trip.meta.rain)));
 
 loadStations().catch(e => { state.msg = `無法連到後端：${e.message}`; });
+api("/api/live").then(d => { state.live = d; render(); }).catch(() => { $("status").textContent = "YouBike 資料暫時無法取得"; });
 render();
