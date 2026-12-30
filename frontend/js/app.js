@@ -26,7 +26,8 @@ function loadLayers() {
   }).catch(e => { layersLoaded = null; state.msg = `圖層讀取失敗：${e.message}`; renderPanel(); });
   return layersLoaded;
 }
-L.control.layers(null, { "人行道（藍）與自行車道（綠）": slowLayer, "行人、自行車事故（紅）": crashLayer }, { collapsed: false, position: "topright" }).addTo(map);
+// 手機螢幕窄，圖層選單收成一個按鈕，不然會蓋住半張地圖
+L.control.layers(null, { "人行道（藍）與自行車道（綠）": slowLayer, "行人、自行車事故（紅）": crashLayer }, { collapsed: matchMedia("(max-width: 600px)").matches, position: "topright" }).addTo(map);
 map.on("overlayadd", loadLayers);
 
 async function api(path, options) {
@@ -125,7 +126,7 @@ function pointsCard() {
   return `<section class="card"><h2>行程</h2>
     <ol class="pts">${state.pts.map((p, k) => `<li class="${k === state.active ? "active" : ""}">
       <span class="pin ${role(k)}">${pin(k)}</span>
-      <input data-pt="${k}" value="${p ? p.label : ""}" placeholder="${k === 0 ? "出發地" : role(k) === "d" ? "目的地" : "中繼站"}：輸入地址或地標後按 Enter" aria-label="${k === 0 ? "出發地" : role(k) === "d" ? "目的地" : `中繼站 ${k}`}">
+      <input data-pt="${k}" enterkeyhint="search" value="${p ? p.label : ""}" placeholder="${k === 0 ? "出發地" : role(k) === "d" ? "目的地" : "中繼站"}：輸入地址或地標後按 Enter" aria-label="${k === 0 ? "出發地" : role(k) === "d" ? "目的地" : `中繼站 ${k}`}">
       <button type="button" class="mini" data-pick="${k}" aria-pressed="${k === state.active}">選點</button>
       ${role(k) === "w" ? `<button type="button" class="mini" data-del="${k}">刪除</button>` : ""}</li>`).join("")}</ol>
     <div class="rowbtns"><button type="button" class="btn ghost" id="addwp" ${state.pts.length >= 5 ? "disabled" : ""}>＋ 中繼站</button><button type="button" class="btn ghost" id="swap">起訖對調</button></div>

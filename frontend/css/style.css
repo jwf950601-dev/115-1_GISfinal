@@ -89,3 +89,28 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .rain-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 850; pointer-events: none; }
 footer.method { display: grid; gap: 6px; font-size: 0.82rem; color: var(--muted); max-width: 96ch; }
 footer.method b { color: var(--ink); }
+
+/* ---------- 手機、平板 ---------- */
+/* 單欄時地圖放最上面：按「選點」後不用往下捲很遠才點得到地圖；高度留一半給下面的卡片，手指也還有地方捲動頁面 */
+@media (max-width: 920px) {
+  .mapbox { order: -1; }
+  #map { height: 48vh; height: 48svh; min-height: 300px; }
+}
+@media (max-width: 600px) {
+  body { padding: 10px max(10px, env(safe-area-inset-right, 0px)) 28px max(10px, env(safe-area-inset-left, 0px)); font-size: 14px; }
+  h1 { font-size: 1.3rem; }
+  .lead { font-size: 0.85rem; }
+  .wrap { gap: 10px; }
+  .card { padding: 12px; }
+  .pts input { font-size: 16px; }   /* 小於 16px 時 iPhone 點輸入框會自動放大畫面 */
+  .steps li { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 0 8px; }
+  .chooser { margin-left: 0; }
+  .leaflet-control-layers { font-size: 0.75rem; }
+}
+/* 觸控螢幕：按鈕至少約 36px 高，手指才點得準 */
+@media (pointer: coarse) {
+  * { -webkit-tap-highlight-color: transparent; }
+  .mini, .btn, .chooser button { min-height: 36px; padding-left: 12px; padding-right: 12px; }
+  .chooser button { padding-top: 4px; padding-bottom: 4px; }
+  .wt input { height: 32px; }
+}
