@@ -174,6 +174,35 @@ function legCard(l, n) {
     <ol class="steps">${list([["rail", `搭${l.rail.sys}：<b>${l.rail.from}</b> → <b>${l.rail.to}</b>`, `等 ${l.rail.wait} 分 · 車上約 ${Math.round(l.rail.ride)} 分${l.rail.transfer ? ` · 轉乘 ${l.rail.transfer} 分` : ""}`, `${Math.round(l.rail.mins)} 分`]])}
     ${list(mileSteps(l.last, "last", l.rail.to, name(l.to)))}</ol>${chooser(l.last, `${l.k}b`, "出站後：")}</section>`;
 }
+// ---------- YouBike 借還車：放在結果最上面 ----------
+// 現在可借／可還多少、15 分鐘後大概剩多少（過去 14 個平日同時段的平均變化）
+function ybStat(kind, v, f, unit, e) {
+  if (v == null) return `<div class="yb-stat"><span class="small muted">${kind}</span><b class="big muted">—</b><span class="small muted">沒有即時資料</span></div>`;
+  const trend = f == null ? "" : f > v ? "↑" : f < v ? "↓" : "→";
+  const low = v === 0 ? "zero" : v <= 2 ? "low" : "";
+  const soon = f == null ? "" : `<span class="small ${f <= 2 ? "warn" : "muted"}">15 分鐘後約 <b class="num">${f}</b> ${unit} ${trend}${f <= 2 ? "，可能不夠" : ""}</span>`;
+  return `<div class="yb-stat"><span class="small muted">${kind}</span><b class="big num ${low}">${v}<small> ${unit}</small></b>${e ? `<span class="small muted">其中電輔 ${e} 台</span>` : ""}${soon}</div>`;
+}
+function ybCard(t) {
+  const rows = [];
+  for (const l of t.legs) {
+    if (l.error || l.direct) continue;
+    for (const [m, key, where] of [[l.first, `${l.k}a`, `到 ${l.rail.from} 站`], [l.last, `${l.k}b`, `${l.rail.to} 站出站後`]]) {
+      const pre = t.legs.length > 1 ? `第 ${l.k + 1} 段 · ` : "";
+      if (m.mode === "bike") {
+        const rel = m.reliability ? `<p class="small muted">過去 14 天同時段，兩站都接得上的比例 <b class="num">${Math.round(m.reliability.share * 100)}%</b></p>` : "";
+        rows.push(`<div class="yb-row"><p class="small"><b>${pre}${where}</b>　${m.borrow.name} → ${m.give.name}</p>
+          <div class="yb-pair">${ybStat(`借車：${m.borrow.name}`, m.borrow.rent, m.borrow.rent_15, "台", m.borrow.rent_e)}${ybStat(`還車：${m.give.name}`, m.give.ret, m.give.ret_15, "格")}</div>${rel}</div>`);
+      } else if (m.options.bike != null) {
+        rows.push(`<div class="yb-row"><p class="small"><b>${pre}${where}</b>　目前選${NAME[m.mode]}（${Math.round(m.mins)} 分），騎 YouBike 約 ${Math.round(m.options.bike)} 分
+          <button type="button" class="mini" data-choice="${key}:bike">改騎 YouBike，看借還車</button></p></div>`);
+      }
+    }
+  }
+  if (!rows.length) return `<section class="card yb"><h2>YouBike 借還車</h2><p class="small muted">這趟的首末段都太近，或附近沒有 YouBike 站，建議走路。</p></section>`;
+  return `<section class="card yb"><h2>YouBike 借還車</h2>${rows.join("")}
+    <p class="small muted">「15 分鐘後」是過去 14 個平日同一時段的平均變化，只是推估。</p></section>`;
+}
 function summaryCard(t) {
   const max = Math.max(t.total, t.moto) || 1, diff = t.total - t.moto;
   return `<section class="card">${t.meta.rain ? `<p class="rainbox">正在下雨，首末段預設改搭公車。</p>` : ""}
@@ -241,7 +270,7 @@ function carbonText(c) {
 function renderPanel() {
   let h = pointsCard();
   const t = state.trip;
-  if (t) h += (t.legs.every(l => !l.error) ? summaryCard(t) + weightCard(t) : "") + t.legs.map(l => legCard(l, t.legs.length)).join("");
+  if (t) h += (t.legs.every(l => !l.error) ? ybCard(t) + summaryCard(t) + weightCard(t) : "") + t.legs.map(l => legCard(l, t.legs.length)).join("");
   $("panel").innerHTML = h;
   bind(); bindWeights();
 }

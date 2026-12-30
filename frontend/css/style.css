@@ -75,6 +75,18 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .wt b { text-align: right; }
 .chooser button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 
+/* YouBike 借還車卡片：放在結果最上面，數字放大 */
+.card.yb { border-left: 4px solid var(--bike); }
+.yb-row { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.yb-row:first-of-type { border-top: 0; padding-top: 0; }
+.yb-row .mini { margin-left: 6px; }
+.yb-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.yb-stat { display: grid; gap: 2px; align-content: start; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); min-width: 0; }
+.yb-stat > .small:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big { font-size: 1.7rem; line-height: 1.15; color: var(--ok); }
+.big small { font-size: 0.85rem; font-weight: 500; }
+.big.low { color: var(--full); } .big.zero { color: var(--short); }
+
 .mapbox { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-width: 0; }
 #map { height: clamp(460px, 78vh, 800px); }
 .yb-icon { width: 0; height: 0; }
