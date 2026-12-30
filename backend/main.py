@@ -3,6 +3,8 @@
 本機啟動：uvicorn backend.main:app --reload，然後開 http://127.0.0.1:8000
 """
 import json
+import threading
+from contextlib import asynccontextmanager
 
 import requests
 from fastapi import FastAPI, HTTPException, Query
@@ -11,7 +13,23 @@ from pydantic import BaseModel, Field
 
 from . import bus, config, geocode, live, routing, safety, tdx, weather
 
-app = FastAPI(title="Last Mile 綠行臺北 API")
+
+def _warm_up():
+    """啟動後在背景先讀好路網、慢行與事故資料（第一次查詢原本要多等好幾秒）。只讀本機檔案，不呼叫 TDX。"""
+    try:
+        routing.data()
+        safety.data()
+    except Exception as e:   # 預熱失敗不影響服務，第一次查詢時會再讀一次
+        print("預熱失敗：", type(e).__name__, e)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    threading.Thread(target=_warm_up, daemon=True).start()   # 放背景，不擋住啟動與健康檢查
+    yield
+
+
+app = FastAPI(title="Last Mile 綠行臺北 API", lifespan=lifespan)
 
 
 class Point(BaseModel):
