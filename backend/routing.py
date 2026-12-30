@@ -86,6 +86,8 @@ def plan_point(lat, lon):
         if b["node"] < 0 or R["bd"][b["node"]] < 0:
             continue
         src_k = R["bs"][b["node"]]
+        if src_k == k:          # 最近的 YouBike 站就是車站旁那一站：同一站借還，騎 0 公尺，不算 YouBike 方案
+            continue
         home_leg = meters(lat, lon, b["lat"], b["lon"]) * R["detour"]
         ride, st_leg = R["bd"][b["node"]], R["bikes"][src_k]["std"]
         mins = (home_leg + st_leg) / WALK + ride / BIKE + DOCK

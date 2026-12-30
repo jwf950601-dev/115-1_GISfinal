@@ -1,7 +1,7 @@
 /* 版面：標題 → 左側分頁、右側地圖 → 方法說明 */
 :root {
   --bg: #f3f6f6; --surface: #ffffff; --ink: #14232b; --muted: #5a6a72; --line: #d5dde0;
-  --accent: #1c6c8a; --accent-soft: #e2eff4; --walk: #d81b7a; --bike: #0099b8; --bus: #5f6f80; --moto: #2f5be0;  /* 路線色：機車用藍色，比板南線（#0070bd）偏靛藍；有路線時捷運線會調淡 */
+  --accent: #1c6c8a; --accent-soft: #e2eff4; --walk: #d81b7a; --bike: #0099b8; --bus: #5f6f80; --moto: #2f5be0; --rail: #6a4fd6;  /* 路線色：機車用藍色，比板南線（#0070bd）偏靛藍；有路線時捷運線會調淡 */
   --short: #c63f4e; --full: #b98204; --ok: #2c8a73; --rain: #3b6fb6; --rain-soft: #e3ecf8;
   --bg-rain: #e4eaf0; --rain-tint: rgba(58, 86, 124, 0.14); --drop: rgba(70, 105, 150, 0.55);
   --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
@@ -10,7 +10,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0e161a; --surface: #152027; --ink: #e2ebee; --muted: #93a3aa; --line: #283841;
-    --accent: #62b4d2; --accent-soft: #19323d; --walk: #ff6cb2; --bike: #3fd0e6; --bus: #9aa8b8; --moto: #6f95ff;
+    --accent: #62b4d2; --accent-soft: #19323d; --walk: #ff6cb2; --bike: #3fd0e6; --bus: #9aa8b8; --moto: #6f95ff; --rail: #a08cff;
     --short: #ee6c79; --full: #e3ad2b; --ok: #4dbf9f; --rain: #7aa7e8; --rain-soft: #1a2a40;
     --bg-rain: #0a1219; --rain-tint: rgba(10, 25, 50, 0.32); --drop: rgba(150, 185, 230, 0.45);
     color-scheme: dark;
@@ -78,7 +78,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 0 10px; position: relative; padding-bottom: 14px; }
 .steps li:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 26px; bottom: 0; border-left: 2px dotted var(--line); }
 .no { width: 26px; height: 26px; border-radius: 50%; color: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 700; }
-.no.rail { background: var(--ink); } .no.walk { background: var(--walk); } .no.bike { background: var(--bike); } .no.bus { background: var(--bus); }
+.no.rail { background: var(--rail); } .no.walk { background: var(--walk); } .no.bike { background: var(--bike); } .no.bus { background: var(--bus); }
 .what { font-size: 0.92rem; } .sub { font-size: 0.8rem; color: var(--muted); } .t { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
 .cnt { display: inline-block; font-family: var(--font-data); font-weight: 600; color: var(--ok); border: 1.5px solid var(--ok); border-radius: 999px; padding: 0 6px; margin-right: 4px; }
 .cnt.zero { color: var(--short); border-color: var(--short); }

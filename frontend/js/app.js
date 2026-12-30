@@ -211,7 +211,7 @@ function ybCard(t) {
       const btn = used ? "" : `<button type="button" class="btn yb-switch" data-choice="${key}:bike">將路線改為 YouBike（約 ${Math.round(b.mins)} 分）</button>`;
       const rel = b.reliability ? `<p class="small">過去 14 個平日同時段，兩站都能借、能還的比例 <b class="num">${Math.round(b.reliability.share * 100)}%</b></p>` : "";
       rows.push(`<div class="yb-row ${used ? "" : "alt"}"><div class="yb-head"><b>${head}</b>${tag}</div>${used ? "" : `<p class="small muted">如果改騎 YouBike，這兩站現在的狀況：</p>`}
-        <div class="yb-pair">${ybStat("借車站 · 可借", b.borrow.name, b.borrow.rent, b.borrow.rent_15, "台", b.borrow.rent_e)}${ybStat("還車站 · 可還", b.give.name, b.give.ret, b.give.ret_15, "格")}</div>${rel}${btn}</div>`);
+        <div class="yb-pair">${ybStat(where === "出發" ? "起點附近借車 · 可借" : `${b.station}站旁借車 · 可借`, b.borrow.name, b.borrow.rent, b.borrow.rent_15, "台", b.borrow.rent_e)}${ybStat(where === "出發" ? `${b.station}站旁還車 · 可還` : "終點附近還車 · 可還", b.give.name, b.give.ret, b.give.ret_15, "格")}</div>${rel}${btn}</div>`);
     }
   }
   if (!rows.length) return `<section class="card yb"><h2>YouBike 借還車預測</h2><p class="small muted">這趟的首末段都太近，或附近沒有 YouBike 站，建議走路。</p></section>`;
@@ -224,9 +224,9 @@ function ybCard(t) {
 function summaryCard(t) {
   const max = Math.max(t.total, t.moto) || 1, diff = t.total - t.moto;
   return `<section class="card"><h2>時間與碳排</h2>${t.meta.rain ? `<p class="rainbox">正在下雨，首末段預設改搭公車。</p>` : ""}
-    <div class="cb"><span>大眾運輸</span><div class="track"><i style="width:${t.mile / max * 100}%;background:var(--walk)"></i><i style="width:${t.ride / max * 100}%;background:var(--ink)"></i></div><b class="num">${Math.round(t.total)} 分</b></div>
+    <div class="cb"><span>大眾運輸</span><div class="track"><i style="width:${t.mile / max * 100}%;background:var(--walk)"></i><i style="width:${t.ride / max * 100}%;background:var(--rail)"></i></div><b class="num">${Math.round(t.total)} 分</b></div>
     <div class="cb"><span>騎機車</span><div class="track"><i style="width:${t.moto / max * 100}%;background:var(--moto)"></i></div><b class="num">${Math.round(t.moto)} 分</b></div>
-    <p class="small"><i class="sw" style="background:var(--walk)"></i>首末段　<i class="sw" style="background:var(--ink)"></i>等車與搭車</p>
+    <p class="small"><i class="sw" style="background:var(--walk)"></i>首末段　<i class="sw" style="background:var(--rail)"></i>等車與搭車</p>
     <p>大眾運輸比機車${diff > 0 ? "慢" : "快"} <b class="num">${Math.abs(Math.round(diff))}</b> 分鐘，其中首末段共 <b class="num">${Math.round(t.mile)}</b> 分，佔 <b class="num">${Math.round(t.mile / t.total * 100)}%</b>。</p>
     ${carbonText(t.carbon)}</section>`;
 }
@@ -310,7 +310,7 @@ function drawMap() {
     if (m.mode === "walk") route(m.pts, css("--walk"), 6);
     if (m.mode === "bike") {
       if (from) walkLine([from, ll(m.borrow)]);
-      route(m.pts, css("--bike"), 6);
+      route(m.pts, css("--bike"), 8);   // YouBike 段通常只有幾百公尺，畫粗一點才看得到
       if (to) walkLine([ll(m.give), to]);
       badge(m.borrow, "借", m.borrow.rent); badge(m.give, "還", m.give.ret);
     }
@@ -324,6 +324,8 @@ function drawMap() {
     if (l.moto) route(l.moto.path, css("--moto"), 5, 0.85);   // 機車先畫、在最底層，和大眾運輸重疊時讓大眾運輸蓋在上面
     if (l.error) continue;
     if (l.direct) { walkLine([ll(l.from), ll(l.to)]); continue; }
+    // 搭軌道：上車站 → 下車站（直線示意），把首段和末段接起來
+    if (l.first.ends && l.last.ends) route([l.first.ends[1], l.last.ends[0]], css("--rail"), 7, 0.9);
     drawMile(l.first); drawMile(l.last);
   }
   state.pts.forEach((p, k) => p && L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "pt-icon", iconSize: [0, 0], html: `<span class="pin ${role(k)}">${pin(k)}</span>` }) }).bindTooltip(p.label).addTo(layer));
