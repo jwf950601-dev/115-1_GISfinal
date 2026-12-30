@@ -281,11 +281,11 @@ function carbonText(c) {
 
 // ---------- 畫面 ----------
 function renderPanel() {
-  // 左欄：行程＋YouBike 預測；地圖下方兩欄：比較（時間碳排、權重）｜路線怎麼走（含公車）
+  // 行程｜YouBike 預測｜比較（時間碳排、權重）與路線怎麼走（含公車）：分三塊，由 CSS 決定排在哪
   const t = state.trip, ok = t && t.legs.every(l => !l.error);
-  $("panel").innerHTML = pointsCard() + (ok ? ybCard(t) : "");
-  $("results").innerHTML = !t ? "" : `<div class="side">${ok ? summaryCard(t) + weightCard(t) : ""}</div>
-    <div class="side">${t.legs.map(l => legCard(l, t.legs.length)).join("")}</div>`;
+  $("panel").innerHTML = pointsCard();
+  $("yb").innerHTML = ok ? ybCard(t) : "";
+  $("results").innerHTML = !t ? "" : (ok ? summaryCard(t) + weightCard(t) : "") + t.legs.map(l => legCard(l, t.legs.length)).join("");
   bind(); bindWeights();
 }
 function drawMap() {

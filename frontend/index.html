@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <!-- ?v= 是版本號：改了 CSS、JS 就改這個數字，瀏覽器才不會沿用舊的快取 -->
-  <link rel="stylesheet" href="css/style.css?v=20261230d">
+  <link rel="stylesheet" href="css/style.css?v=20261230e">
 </head>
 <body>
   <div class="wrap">
@@ -21,14 +21,15 @@
       <p class="status small" id="status">讀取中…</p>
     </header>
 
+    <!-- 電腦：左（行程、YouBike 預測）｜中（地圖）｜右（比較、路線怎麼走）；手機：搜尋 → 地圖 → 其他一整列 -->
     <div class="main">
       <div id="panel" class="side"></div>
       <div class="mapbox">
         <div id="map" role="region" aria-label="地圖"></div>
       </div>
+      <div id="yb" class="side"></div>
+      <div id="results" class="side"></div>
     </div>
-    <!-- 查完路線後才出現：左欄「比較」、右欄「路線怎麼走」 -->
-    <div id="results" class="results"></div>
 
     <footer class="method">
       <p><b>資料：</b>TDX 運輸資料流通服務（YouBike 即時車位、YouBike 站點、軌道車站、公車站牌與預估到站）、OpenStreetMap（路網、人行道與自行車道、地址查詢，© OpenStreetMap contributors）、內政部警政署 113 年傷亡道路交通事故。</p>
@@ -38,6 +39,6 @@
     </footer>
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="js/app.js?v=20261230d"></script>
+  <script src="js/app.js?v=20261230e"></script>
 </body>
 </html>

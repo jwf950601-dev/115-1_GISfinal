@@ -20,7 +20,7 @@
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6;
   padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); transition: background-color 0.6s; }
 body.raining { background: var(--bg-rain); }
-.wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 14px; }
+.wrap { max-width: 1680px; margin: 0 auto; display: grid; gap: 14px; }
 h1 { font-size: 1.6rem; margin: 0; } h2 { font-size: 1rem; margin: 0; } h3 { font-size: 0.9rem; margin: 0; } p { margin: 0; }
 .num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); } .small { font-size: 0.82rem; }
@@ -29,8 +29,25 @@ h1 { font-size: 1.6rem; margin: 0; } h2 { font-size: 1rem; margin: 0; } h3 { fon
 .status.rain { color: var(--rain); font-weight: 600; }
 .status.snap { color: var(--short); font-weight: 600; }   /* 快照模式或 TDX 失敗 */
 
-.main { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 14px; align-items: start; }
-@media (max-width: 920px) { .main { grid-template-columns: minmax(0, 1fr); } }
+/* 版面三種寬度：
+   電腦（≥1280px）：左 行程＋YouBike 預測｜中 地圖｜右 比較＋路線，地圖跟著捲動固定在畫面上
+   中等（921–1279px）：左 所有卡片｜右 地圖
+   手機（≤920px）：搜尋 → 地圖 → YouBike 預測 → 比較＋路線，一整列 */
+.main { display: grid; gap: 14px; align-items: start;
+  grid-template-columns: 360px minmax(0, 1fr) 380px;
+  grid-template-areas: "pts map res" "yb map res"; grid-template-rows: auto 1fr; }
+#panel { grid-area: pts; } #yb { grid-area: yb; } #results { grid-area: res; } .mapbox { grid-area: map; }
+#yb:empty, #results:empty { display: none; }
+.mapbox { position: sticky; top: 12px; }
+#map { height: calc(100vh - 24px); min-height: 460px; }
+@media (max-width: 1279px) {
+  .main { grid-template-columns: 380px minmax(0, 1fr); grid-template-areas: "pts map" "yb map" "res map"; grid-template-rows: auto auto 1fr; }
+}
+@media (max-width: 920px) {
+  .main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pts" "map" "yb" "res"; grid-template-rows: none; }
+  .mapbox { position: relative; top: auto; }
+  #map { height: 55vh; height: 55svh; min-height: 300px; }
+}
 .side { display: grid; gap: 12px; min-width: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
 button { font: inherit; cursor: pointer; }
@@ -75,11 +92,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .wt b { text-align: right; }
 .chooser button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 
-/* 地圖下方的結果：左欄「比較」、右欄「路線怎麼走」 */
-.results { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.results:empty { display: none; }
-@media (max-width: 920px) { .results { grid-template-columns: minmax(0, 1fr); } }
-
 /* YouBike 借還車預測卡片：現在與 15 分後都用大字 */
 .card.yb { border-left: 4px solid var(--bike); }
 .yb-row { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -103,7 +115,6 @@ details.how[open] { display: grid; gap: 6px; }
 .bus-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 10px 36px; color: var(--muted); }
 
 .mapbox { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-width: 0; }
-#map { height: clamp(460px, 78vh, 800px); }
 .yb-icon { width: 0; height: 0; }
 .yb-icon > span { position: absolute; transform: translate(-50%, -150%); white-space: nowrap; font: 600 12px/1 var(--font-data); padding: 3px 7px; border-radius: 999px; background: var(--surface); color: var(--ink); border: 2px solid var(--ok); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 .yb-icon > span.zero { border-color: var(--short); color: var(--short); }
@@ -117,12 +128,7 @@ details.how[open] { display: grid; gap: 6px; }
 footer.method { display: grid; gap: 6px; font-size: 0.82rem; color: var(--muted); max-width: 96ch; }
 footer.method b { color: var(--ink); }
 
-/* ---------- 手機、平板 ---------- */
-/* 單欄時地圖放最上面：按「選點」後不用往下捲很遠才點得到地圖；高度留一半給下面的卡片，手指也還有地方捲動頁面 */
-@media (max-width: 920px) {
-  .mapbox { order: -1; }
-  #map { height: 48vh; height: 48svh; min-height: 300px; }
-}
+/* ---------- 手機 ---------- */
 @media (max-width: 600px) {
   body { padding: 10px max(10px, env(safe-area-inset-right, 0px)) 28px max(10px, env(safe-area-inset-left, 0px)); font-size: 14px; }
   h1 { font-size: 1.3rem; }
