@@ -144,68 +144,81 @@ function mileSteps(m, roleName, stationName, placeName) {
   const to = roleName === "first" ? `<b>${stationName}</b>站` : placeName;
   if (m.mode === "walk") return [["walk", `走路到${to}`, `${Math.round(m.dist)} m${slowText(m.slow)}`, `${Math.round(m.mins)} 分`]];
   if (m.mode === "bike") {
-    const rel = m.reliability ? ` · 過去 14 天同時段兩站都接得上 ${Math.round(m.reliability.share * 100)}%` : "";
     return [
-      ["walk", `走到 <b>${m.borrow.name}</b> 借車`, count(m.borrow.rent, m.borrow.rent_15, "台", m.borrow.rent_e), `${Math.round(m.walk_before / WALK)} 分`],
-      ["bike", `騎到 <b>${m.give.name}</b> 還車`, `${count(m.give.ret, m.give.ret_15, "格")} · ${(m.ride / 1000).toFixed(1)} km${slowText(m.slow)}${rel}`, `${Math.round(m.ride / 250 + 2)} 分`],
+      // 預測與可靠度已在左欄「YouBike 借還車預測」大字顯示，這裡只放現在的車數，避免重複
+      ["walk", `走到 <b>${m.borrow.name}</b> 借車`, count(m.borrow.rent, null, "台"), `${Math.round(m.walk_before / WALK)} 分`],
+      ["bike", `騎到 <b>${m.give.name}</b> 還車`, `${count(m.give.ret, null, "格")} · ${(m.ride / 1000).toFixed(1)} km${slowText(m.slow)}`, `${Math.round(m.ride / 250 + 2)} 分`],
       ["walk", `走路到${to}`, `${Math.round(m.walk_after)} m`, `${Math.round(m.walk_after / WALK)} 分`],
     ];
   }
-  const eta = m.board.uid ? `<button class="btn ghost" type="button" data-eta="${m.board.uid}">查到站時間</button>` : `<span class="muted">站牌尚未對應 TDX StopUID</span>`;
+  const eta = etaBtn(m.board);
   return [
     ["walk", `走到公車站 <b>${m.board.name}</b>`, "", ""],
     ["bus", `搭公車到 <b>${m.alight.name}</b>`, eta, `${Math.round(m.ride)} 分`],
     ["walk", `走路到${to}`, "", ""],
   ];
 }
+const etaBtn = stop => stop.uid ? `<button class="btn" type="button" data-eta="${stop.uid}">查公車到站時間</button>` : `<span class="muted">這個站牌沒有即時到站資料</span>`;
+// 這一段怎麼走：走路／YouBike／公車三選一，按了就重算路線
 function chooser(m, key, label) {
-  return `<div class="chooser"><span class="small muted">${label}</span>${Object.entries(m.options).map(([k, v]) =>
-    `<button type="button" data-choice="${key}:${k}" aria-pressed="${k === m.mode}">${NAME[k]} ${k === "bus" ? "≥" : ""}${Math.round(v)} 分</button>`).join("")}</div>`;
+  return `<div class="chooser"><span class="small"><b>${label}</b></span><div class="seg">${Object.entries(m.options).map(([k, v]) =>
+    `<button type="button" data-choice="${key}:${k}" aria-pressed="${k === m.mode}"><i class="sw" style="background:var(--${k})"></i>${NAME[k]} ${k === "bus" ? "≥" : ""}${Math.round(v)} 分</button>`).join("")}</div></div>`;
+}
+// 沒選公車時也列出公車站，可以直接查到站時間
+function busHint(m) {
+  const b = m.mode === "bus" ? null : busOf(m);
+  return b ? `<p class="bus-hint small"><i class="sw" style="background:var(--bus)"></i>也可以搭公車：在 <b>${b.board.name}</b> 上車 ${etaBtn(b.board)}</p>` : "";
 }
 function legCard(l, n) {
   const name = p => (p.label || "選點").slice(0, 12);
-  let h = `<section class="card"><div class="leghead"><h3>${n > 1 ? `第 ${l.k + 1} 段　` : ""}${name(l.from)} → ${name(l.to)}</h3>
+  let h = `<section class="card"><div class="leghead"><h2>${n > 1 ? `第 ${l.k + 1} 段：` : "路線怎麼走："}${name(l.from)} → ${name(l.to)}</h2>
     <span class="small muted num">大眾運輸 ${Math.round(l.total || 0)} 分 · 機車 ${l.moto ? Math.round(l.moto.mins) : "—"} 分</span></div>`;
   if (l.error) return h + `<p>${l.error}</p></section>`;
   if (l.direct) return h + `<ol class="steps">${step("walk", 1, `兩地很近，直接走路到${name(l.to)}`, `約 ${Math.round(l.dist)} m`, `${Math.round(l.total)} 分`)}</ol></section>`;
   let no = 0;
   const list = rows => rows.map(r => step(r[0], ++no, r[1], r[2], r[3])).join("");
-  return h + `<ol class="steps">${list(mileSteps(l.first, "first", l.rail.from, name(l.from)))}</ol>${chooser(l.first, `${l.k}a`, "到車站：")}
-    <ol class="steps">${list([["rail", `搭${l.rail.sys}：<b>${l.rail.from}</b> → <b>${l.rail.to}</b>`, `等 ${l.rail.wait} 分 · 車上約 ${Math.round(l.rail.ride)} 分${l.rail.transfer ? ` · 轉乘 ${l.rail.transfer} 分` : ""}`, `${Math.round(l.rail.mins)} 分`]])}
-    ${list(mileSteps(l.last, "last", l.rail.to, name(l.to)))}</ol>${chooser(l.last, `${l.k}b`, "出站後：")}</section>`;
+  return h + `${chooser(l.first, `${l.k}a`, `① 到 ${l.rail.from} 站`)}<ol class="steps">${list(mileSteps(l.first, "first", l.rail.from, name(l.from)))}</ol>${busHint(l.first)}
+    <div class="chooser"><span class="small"><b>② 搭軌道</b></span></div>
+    <ol class="steps">${list([["rail", `搭${l.rail.sys}：<b>${l.rail.from}</b> → <b>${l.rail.to}</b>`, `等 ${l.rail.wait} 分 · 車上約 ${Math.round(l.rail.ride)} 分${l.rail.transfer ? ` · 轉乘 ${l.rail.transfer} 分` : ""}`, `${Math.round(l.rail.mins)} 分`]])}</ol>
+    ${chooser(l.last, `${l.k}b`, `③ ${l.rail.to} 站出站後`)}<ol class="steps">${list(mileSteps(l.last, "last", l.rail.to, name(l.to)))}</ol>${busHint(l.last)}</section>`;
 }
-// ---------- YouBike 借還車：放在結果最上面 ----------
-// 現在可借／可還多少、15 分鐘後大概剩多少（過去 14 個平日同時段的平均變化）
-function ybStat(kind, v, f, unit, e) {
-  if (v == null) return `<div class="yb-stat"><span class="small muted">${kind}</span><b class="big muted">—</b><span class="small muted">沒有即時資料</span></div>`;
-  const trend = f == null ? "" : f > v ? "↑" : f < v ? "↓" : "→";
-  const low = v === 0 ? "zero" : v <= 2 ? "low" : "";
-  const soon = f == null ? "" : `<span class="small ${f <= 2 ? "warn" : "muted"}">15 分鐘後約 <b class="num">${f}</b> ${unit} ${trend}${f <= 2 ? "，可能不夠" : ""}</span>`;
-  return `<div class="yb-stat"><span class="small muted">${kind}</span><b class="big num ${low}">${v}<small> ${unit}</small></b>${e ? `<span class="small muted">其中電輔 ${e} 台</span>` : ""}${soon}</div>`;
+// ---------- YouBike 借還車與 15 分鐘後預測：放在左欄行程下面 ----------
+// 不管這段選了走路還是 YouBike 都直接顯示（後端在 alts.bike 附上沒選的 YouBike 方案）
+const bikeOf = m => m.mode === "bike" ? m : m.alts && m.alts.bike;
+const busOf = m => m.mode === "bus" ? m : m.alts && m.alts.bus;
+function ybStat(kind, name, v, f, unit, e) {
+  const low = n => n === 0 ? "zero" : n <= 2 ? "low" : "";
+  const now = v == null ? `<b class="big muted">—</b>` : `<b class="big num ${low(v)}">${v}<small>${unit}</small></b>`;
+  const soon = f == null || v == null ? `<span class="small muted">這個時段沒有歷史資料，無法預測</span>`
+    : `<span class="fc">15 分後 <b class="num ${low(f)}">${f}</b>${unit} ${f > v ? "↑" : f < v ? "↓" : "→"}</span>${f <= 2 ? `<span class="small warn">可能${unit === "台" ? "借不到" : "還不了"}</span>` : ""}`;
+  return `<div class="yb-stat"><span class="small muted">${kind}</span><span class="yb-name" title="${name}">${name}</span>
+    <span class="small muted">現在</span>${now}${e ? `<span class="small muted">電輔 ${e} 台</span>` : ""}${soon}</div>`;
 }
 function ybCard(t) {
   const rows = [];
   for (const l of t.legs) {
     if (l.error || l.direct) continue;
-    for (const [m, key, where] of [[l.first, `${l.k}a`, `到 ${l.rail.from} 站`], [l.last, `${l.k}b`, `${l.rail.to} 站出站後`]]) {
-      const pre = t.legs.length > 1 ? `第 ${l.k + 1} 段 · ` : "";
-      if (m.mode === "bike") {
-        const rel = m.reliability ? `<p class="small muted">過去 14 天同時段，兩站都接得上的比例 <b class="num">${Math.round(m.reliability.share * 100)}%</b></p>` : "";
-        rows.push(`<div class="yb-row"><p class="small"><b>${pre}${where}</b>　${m.borrow.name} → ${m.give.name}</p>
-          <div class="yb-pair">${ybStat(`借車：${m.borrow.name}`, m.borrow.rent, m.borrow.rent_15, "台", m.borrow.rent_e)}${ybStat(`還車：${m.give.name}`, m.give.ret, m.give.ret_15, "格")}</div>${rel}</div>`);
-      } else if (m.options.bike != null) {
-        rows.push(`<div class="yb-row"><p class="small"><b>${pre}${where}</b>　目前選${NAME[m.mode]}（${Math.round(m.mins)} 分），騎 YouBike 約 ${Math.round(m.options.bike)} 分
-          <button type="button" class="mini" data-choice="${key}:bike">改騎 YouBike，看借還車</button></p></div>`);
-      }
+    for (const [m, key, where] of [[l.first, `${l.k}a`, "出發"], [l.last, `${l.k}b`, "抵達"]]) {
+      const b = bikeOf(m);
+      if (!b) continue;
+      const pre = t.legs.length > 1 ? `第 ${l.k + 1} 段` : "";
+      const use = m.mode === "bike" ? `<span class="tag">路線使用中</span>`
+        : `<button type="button" class="btn" data-choice="${key}:bike">改用 YouBike（約 ${Math.round(b.mins)} 分）</button>`;
+      const rel = b.reliability ? `<p class="small">過去 14 個平日同時段，兩站都能借、能還的比例 <b class="num">${Math.round(b.reliability.share * 100)}%</b></p>` : "";
+      rows.push(`<div class="yb-row"><div class="yb-head"><b>${pre}${where}${where === "出發" ? `：騎到 ${b.station} 站` : `：${b.station} 站出站後`}</b>${use}</div>
+        <div class="yb-pair">${ybStat("借車站 · 可借", b.borrow.name, b.borrow.rent, b.borrow.rent_15, "台", b.borrow.rent_e)}${ybStat("還車站 · 可還", b.give.name, b.give.ret, b.give.ret_15, "格")}</div>${rel}</div>`);
     }
   }
-  if (!rows.length) return `<section class="card yb"><h2>YouBike 借還車</h2><p class="small muted">這趟的首末段都太近，或附近沒有 YouBike 站，建議走路。</p></section>`;
-  return `<section class="card yb"><h2>YouBike 借還車</h2>${rows.join("")}
-    <p class="small muted">「15 分鐘後」是過去 14 個平日同一時段的平均變化，只是推估。</p></section>`;
+  if (!rows.length) return `<section class="card yb"><h2>YouBike 借還車預測</h2><p class="small muted">這趟的首末段都太近，或附近沒有 YouBike 站，建議走路。</p></section>`;
+  return `<section class="card yb"><h2>YouBike 借還車預測</h2>${rows.join("")}
+    <details class="how"><summary>預測怎麼算？</summary>
+      <p class="small">平日尖峰（7–9 點、17–19 點）每 15 分鐘把全臺北 YouBike 站的車數存進資料庫（Supabase）。查詢時，取這一站<b>過去 14 個平日、和現在前後 15 分鐘內</b>的紀錄，把每一筆和 15 分鐘後的下一筆相減，算出「平均會增減幾台」，再加到現在的車數上。</p>
+      <p class="small">例：現在可借 8 台，過去同時段平均每 15 分鐘少 3 台 → 預測 15 分後約 5 台。非尖峰時段沒有紀錄，就不顯示預測。這是平均趨勢，不是保證。</p>
+    </details></section>`;
 }
 function summaryCard(t) {
   const max = Math.max(t.total, t.moto) || 1, diff = t.total - t.moto;
-  return `<section class="card">${t.meta.rain ? `<p class="rainbox">正在下雨，首末段預設改搭公車。</p>` : ""}
+  return `<section class="card"><h2>時間與碳排</h2>${t.meta.rain ? `<p class="rainbox">正在下雨，首末段預設改搭公車。</p>` : ""}
     <div class="cb"><span>大眾運輸</span><div class="track"><i style="width:${t.mile / max * 100}%;background:var(--walk)"></i><i style="width:${t.ride / max * 100}%;background:var(--ink)"></i></div><b class="num">${Math.round(t.total)} 分</b></div>
     <div class="cb"><span>騎機車</span><div class="track"><i style="width:${t.moto / max * 100}%;background:var(--moto)"></i></div><b class="num">${Math.round(t.moto)} 分</b></div>
     <p class="small"><i class="sw" style="background:var(--walk)"></i>首末段　<i class="sw" style="background:var(--ink)"></i>等車與搭車</p>
@@ -241,12 +254,12 @@ function worthHtml(t) {
 }
 function weightCard(t) {
   if (!t.safety || !t.carbon) return "";
-  return `<section class="card"><h3>哪個比較值得？</h3>
-    <p class="small muted">「值得」因人而異：拉動滑桿，設定你在意的程度（0＝不在意，5＝很在意）。</p>
+  return `<section class="card"><h2>哪個比較值得？</h2>
+    <p class="small muted">拉動滑桿，設定你多在意這一項（0＝不在意，5＝很在意）。</p>
     <div class="chooser presets">${Object.keys(PRESETS).map(k => `<button type="button" data-preset="${k}">${k}</button>`).join("")}</div>
     ${CRITERIA.map(c => `<label class="wt"><span>${c.name}</span><input type="range" min="0" max="5" step="1" value="${state.w[c.key]}" data-w="${c.key}"><b class="num" id="wv-${c.key}">${state.w[c.key]}</b></label>`).join("")}
     <div id="worth">${worthHtml(t)}</div>
-    <p class="small muted">每一項越少越好，兩邊各占的比例依權重加總成 100 分。沿線事故：大眾運輸只算走路、騎車的首末段（行人、自行車事故），機車算整條路線 30 m 內的全部事故（${t.safety.year} 年 A1、A2），只是粗略比較，不是事故率；YouBike 借不借得到沒有算進分數，請看下方各段。</p></section>`;
+    <details class="how"><summary>分數怎麼算？</summary><p class="small">每一項越少越好，兩邊各占的比例依權重加總成 100 分。沿線事故：大眾運輸只算走路、騎車的首末段（行人、自行車事故），機車算整條路線 30 m 內的全部事故（${t.safety.year} 年 A1、A2），只是粗略比較，不是事故率；YouBike 借不借得到沒有算進分數。</p></details></section>`;
 }
 function bindWeights() {
   const save = () => { try { localStorage.setItem("lastmile-weights", JSON.stringify(state.w)); } catch { /* 無痕模式存不了，沒關係 */ } };
@@ -262,16 +275,17 @@ function bindWeights() {
 function carbonText(c) {
   if (!c) return "";
   const saved = c.saved_g > 0 ? `，改搭大眾運輸約少排 <b class="num">${c.saved_g}</b> g` : "";
-  return `<p class="small">碳排估算：大眾運輸 <b class="num">${c.transit_g}</b> g、騎機車 <b class="num">${c.moto_g}</b> g CO₂e${saved}
-    <span class="muted">（保守估計：捷運含生命週期，機車只算排氣管${c.draft.length ? `；${c.draft.join("、")}為暫定係數` : ""}）</span></p>`;
+  return `<p class="small">碳排：大眾運輸 <b class="num">${c.transit_g}</b> g、騎機車 <b class="num">${c.moto_g}</b> g CO₂e${saved}</p>
+    <details class="how"><summary>碳排怎麼算？</summary><p class="small">保守估計：捷運含生命週期，機車只算排氣管${c.draft.length ? `；${c.draft.join("、")}為暫定係數` : ""}。係數見頁尾「慢行與安全」。</p></details>`;
 }
 
 // ---------- 畫面 ----------
 function renderPanel() {
-  let h = pointsCard();
-  const t = state.trip;
-  if (t) h += (t.legs.every(l => !l.error) ? ybCard(t) + summaryCard(t) + weightCard(t) : "") + t.legs.map(l => legCard(l, t.legs.length)).join("");
-  $("panel").innerHTML = h;
+  // 左欄：行程＋YouBike 預測；地圖下方兩欄：比較（時間碳排、權重）｜路線怎麼走（含公車）
+  const t = state.trip, ok = t && t.legs.every(l => !l.error);
+  $("panel").innerHTML = pointsCard() + (ok ? ybCard(t) : "");
+  $("results").innerHTML = !t ? "" : `<div class="side">${ok ? summaryCard(t) + weightCard(t) : ""}</div>
+    <div class="side">${t.legs.map(l => legCard(l, t.legs.length)).join("")}</div>`;
   bind(); bindWeights();
 }
 function drawMap() {

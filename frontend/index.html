@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <!-- ?v= 是版本號：改了 CSS、JS 就改這個數字，瀏覽器才不會沿用舊的快取 -->
-  <link rel="stylesheet" href="css/style.css?v=20261230c">
+  <link rel="stylesheet" href="css/style.css?v=20261230d">
 </head>
 <body>
   <div class="wrap">
@@ -27,6 +27,8 @@
         <div id="map" role="region" aria-label="地圖"></div>
       </div>
     </div>
+    <!-- 查完路線後才出現：左欄「比較」、右欄「路線怎麼走」 -->
+    <div id="results" class="results"></div>
 
     <footer class="method">
       <p><b>資料：</b>TDX 運輸資料流通服務（YouBike 即時車位、YouBike 站點、軌道車站、公車站牌與預估到站）、OpenStreetMap（路網、人行道與自行車道、地址查詢，© OpenStreetMap contributors）、內政部警政署 113 年傷亡道路交通事故。</p>
@@ -36,6 +38,6 @@
     </footer>
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="js/app.js?v=20261230c"></script>
+  <script src="js/app.js?v=20261230d"></script>
 </body>
 </html>

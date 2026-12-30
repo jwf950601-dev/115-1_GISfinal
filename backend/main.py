@@ -76,11 +76,14 @@ def api_trip(req: TripRequest):
         return live.lookup(uid)
 
     result = routing.trip(pts, req.choices, rain, info)
-    for leg in result["legs"]:                       # 用 YouBike 的段落附上可靠度
+    for leg in result["legs"]:                       # 有 YouBike 的段落（選了或沒選）附上可靠度
         for end in ("first", "last"):
             m = leg.get(end)
-            if m and m["mode"] == "bike":
-                m["reliability"] = live.reliability(m["borrow"]["uid"], m["give"]["uid"])
+            if not m:
+                continue
+            for b in [m, *m.get("alts", {}).values()]:
+                if b["mode"] == "bike":
+                    b["reliability"] = live.reliability(b["borrow"]["uid"], b["give"]["uid"])
     meta = live.latest()
     result["meta"] = {"rain": rain, "live_time": meta.get("time"), "live_source": meta.get("source"),
                       "live_mode": meta.get("mode"), "live_error": meta.get("error")}

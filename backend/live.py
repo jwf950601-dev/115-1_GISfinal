@@ -117,28 +117,35 @@ def lookup(uid):
         return None
     if row["status"] is not None and row["status"] != 1:     # 暫停或停止營運：借不到也還不了
         row = {**row, "rent": 0, "rent_e": 0, "ret": 0}
-    return {**row, "rent_15": forecast(uid, "rent", row["rent"]), "ret_15": forecast(uid, "ret", row["ret"])}
+    f = forecast(uid)
+    if not f:
+        return {**row, "rent_15": None, "ret_15": None, "fc_n": 0}
+    est = lambda now, d: None if now is None else max(0, round(now + d))
+    return {**row, "rent_15": est(row["rent"], f["rent"]), "ret_15": est(row["ret"], f["ret"]), "fc_n": f["n"]}
 
 
-def forecast(uid, field, now_value, minutes=15):
-    """15 分鐘後預估＝現在值＋過去 14 天平日同一時段、15 分鐘內的平均變化。沒有資料庫回傳 None。"""
-    if not db.enabled() or now_value is None:
+def forecast(uid):
+    """15 分鐘後預估用的「平均變化」：資料庫裡過去 14 天、平日、和現在同一時段（±15 分鐘）的快照，
+    每一筆和下一筆（相隔 10–20 分鐘）相減，取平均。例：可借 8 台、過去同時段平均每 15 分鐘少 3 台 → 預估 5 台。
+    回傳 {rent, ret, n}；沒有資料庫或這個時段沒有樣本（例如非尖峰時段沒排程）回傳 None，前端就不顯示預測。"""
+    if not db.enabled():
         return None
-    col = "rent" if field == "rent" else "ret"
-    rows = db.query(f"""
+    rows = db.query("""
         with s as (
-          select fetched_at, {col} as v,
-                 lead({col}) over (order by fetched_at) as v_next,
-                 lead(fetched_at) over (order by fetched_at) as t_next
+          select fetched_at, rent, ret,
+                 lead(rent) over w as rent_next, lead(ret) over w as ret_next, lead(fetched_at) over w as t_next
           from bike_snapshot
           where station_uid = %s and fetched_at > now() - interval '14 days'
-            and extract(isodow from fetched_at at time zone 'Asia/Taipei') <= 5)
-        select avg(v_next - v) from s
+            and extract(isodow from fetched_at at time zone 'Asia/Taipei') <= 5
+          window w as (order by fetched_at))
+        select avg(rent_next - rent), avg(ret_next - ret), count(*) from s
         where t_next - fetched_at between interval '10 minutes' and interval '20 minutes'
           and abs(extract(epoch from (fetched_at at time zone 'Asia/Taipei')::time
                   - (now() at time zone 'Asia/Taipei')::time)) <= 15 * 60""", (uid,))
-    change = rows[0][0] if rows and rows[0][0] is not None else 0
-    return max(0, round(now_value + float(change)))
+    rent, ret, n = rows[0] if rows else (None, None, 0)
+    if not n:
+        return None
+    return {"rent": float(rent or 0), "ret": float(ret or 0), "n": n}
 
 
 def reliability(borrow_uid, return_uid):

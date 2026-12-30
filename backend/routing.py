@@ -168,10 +168,18 @@ def _pick(opts, choice, rain):
 
 
 def _mile(p, mode, role, live):
-    """一段最初（role=first：地點→車站）或最後（role=last：車站→地點）一哩的細節。"""
+    """一段最初（role=first：地點→車站）或最後（role=last：車站→地點）一哩的細節。
+    alts：沒選的 YouBike、公車也附上細節，前端不用切換就能直接看到借還車預測與公車站。"""
+    out = _detail(p, mode, role, live)
+    out["options"] = {k: round(v["mins"], 1) for k, v in p.items() if v}
+    out["alts"] = {k: _detail(p, k, role, live) for k in ("bike", "bus") if k != mode and p.get(k)}
+    return out
+
+
+def _detail(p, mode, role, live):
     R = data()["R"]
     m = p[mode]
-    out = {"mode": mode, "mins": m["mins"], "options": {k: round(v["mins"], 1) for k, v in p.items() if v}}
+    out = {"mode": mode, "mins": m["mins"], "station": R["stations"][m["station"]]["name"]}
     if mode == "walk":
         out.update(dist=m["dist"], pts=m["pts"], co2=0, slow=safety.profile(m["pts"], "walk"))
     elif mode == "bike":
