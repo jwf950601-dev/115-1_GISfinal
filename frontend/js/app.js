@@ -249,16 +249,17 @@ function drawMap() {
   layer.clearLayers();
   // 有路線時把捷運線調淡，路線本身加一圈底色外框，兩者才分得開
   lineLayer.eachLayer(x => x.setStyle({ opacity: state.trip ? 0.3 : 0.75 }));
-  const route = (pts, color, weight, dashArray, opacity = 1) => {
-    L.polyline(pts, { color: css("--surface"), weight: weight + 4, opacity: 0.9, interactive: false }).addTo(layer);
-    L.polyline(pts, { color, weight, dashArray, opacity, interactive: false }).addTo(layer);
+  // 全部用實線：虛線在底圖上很容易看不見；靠顏色分辨走路、YouBike、公車與機車
+  const route = (pts, color, weight, opacity = 1) => {
+    L.polyline(pts, { color: css("--surface"), weight: weight + 4, opacity: 0.9, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(layer);
+    L.polyline(pts, { color, weight, opacity, interactive: false, lineCap: "round", lineJoin: "round" }).addTo(layer);
   };
-  const walkLine = pts => route(pts, css("--walk"), 4, "2 7");     // 往返 YouBike 站、公車站的短程步行（直線示意）
+  const walkLine = pts => route(pts, css("--walk"), 4);     // 往返 YouBike 站、公車站的短程步行（直線示意）
   const ll = p => [p.lat, p.lon];
   const badge = (b, kind, v) => L.marker([b.lat, b.lon], { icon: L.divIcon({ className: "yb-icon", iconSize: [0, 0], html: `<span class="${v ? "" : "zero"}">${kind} ${v ?? "?"}</span>` }) }).addTo(layer);
   const drawMile = m => {
     const [from, to] = m.ends || [];
-    if (m.mode === "walk") route(m.pts, css("--walk"), 5, "8 6");
+    if (m.mode === "walk") route(m.pts, css("--walk"), 6);
     if (m.mode === "bike") {
       if (from) walkLine([from, ll(m.borrow)]);
       route(m.pts, css("--bike"), 6);
@@ -267,12 +268,12 @@ function drawMap() {
     }
     if (m.mode === "bus") {
       if (from) walkLine([from, ll(m.board)]);
-      route([ll(m.board), ll(m.alight)], css("--bus"), 5, "10 6");
+      route([ll(m.board), ll(m.alight)], css("--bus"), 6);
       if (to) walkLine([ll(m.alight), to]);
     }
   };
   if (state.trip) for (const l of state.trip.legs) {
-    if (l.moto) route(l.moto.path, css("--moto"), 3, "1 6", 0.9);
+    if (l.moto) route(l.moto.path, css("--moto"), 5, 0.85);   // 機車先畫、在最底層，和大眾運輸重疊時讓大眾運輸蓋在上面
     if (l.error) continue;
     if (l.direct) { walkLine([ll(l.from), ll(l.to)]); continue; }
     drawMile(l.first); drawMile(l.last);
