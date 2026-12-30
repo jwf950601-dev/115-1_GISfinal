@@ -100,6 +100,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .tag { font-size: 0.75rem; font-weight: 600; color: var(--bike); border: 1.5px solid var(--bike); border-radius: 999px; padding: 0 8px; }
 .yb-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .yb-stat { display: grid; gap: 1px; align-content: start; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); min-width: 0; }
+.yb-row.alt .yb-stat { background: transparent; border: 1px dashed var(--line); }   /* 沒選用的 YouBike 方案：外框虛線、不上底色 */
+.yb-switch { width: 100%; padding-top: 7px; padding-bottom: 7px; font-weight: 600; }
 .yb-name { font-size: 0.85rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 4px; }
 .big { font-size: 1.8rem; line-height: 1.1; color: var(--ok); }
 .big small, .fc small { font-size: 0.85rem; font-weight: 500; margin-left: 2px; }

@@ -202,11 +202,16 @@ function ybCard(t) {
       const b = bikeOf(m);
       if (!b) continue;
       const pre = t.legs.length > 1 ? `第 ${l.k + 1} 段` : "";
-      const use = m.mode === "bike" ? `<span class="tag">路線使用中</span>`
-        : `<button type="button" class="btn" data-choice="${key}:bike">改用 YouBike（約 ${Math.round(b.mins)} 分）</button>`;
+      // 這段如果沒選 YouBike，要寫清楚「目前是走路／公車」，按鈕才看得懂是「換成騎 YouBike」
+      const used = m.mode === "bike";
+      const trip = where === "出發" ? `騎 YouBike 到 ${b.station} 站` : `從 ${b.station} 站騎 YouBike`;
+      const head = used ? `${pre}${where}：${trip}（約 ${Math.round(b.mins)} 分）` : `${pre}${where}：目前是${NAME[m.mode]}（約 ${Math.round(m.mins)} 分）`;
+      // 上面放預測，沒選 YouBike 時按鈕放在最下面
+      const tag = used ? `<span class="tag">路線使用中</span>` : "";
+      const btn = used ? "" : `<button type="button" class="btn yb-switch" data-choice="${key}:bike">將路線改為 YouBike（約 ${Math.round(b.mins)} 分）</button>`;
       const rel = b.reliability ? `<p class="small">過去 14 個平日同時段，兩站都能借、能還的比例 <b class="num">${Math.round(b.reliability.share * 100)}%</b></p>` : "";
-      rows.push(`<div class="yb-row"><div class="yb-head"><b>${pre}${where}${where === "出發" ? `：騎到 ${b.station} 站` : `：${b.station} 站出站後`}</b>${use}</div>
-        <div class="yb-pair">${ybStat("借車站 · 可借", b.borrow.name, b.borrow.rent, b.borrow.rent_15, "台", b.borrow.rent_e)}${ybStat("還車站 · 可還", b.give.name, b.give.ret, b.give.ret_15, "格")}</div>${rel}</div>`);
+      rows.push(`<div class="yb-row ${used ? "" : "alt"}"><div class="yb-head"><b>${head}</b>${tag}</div>${used ? "" : `<p class="small muted">如果改騎 YouBike，這兩站現在的狀況：</p>`}
+        <div class="yb-pair">${ybStat("借車站 · 可借", b.borrow.name, b.borrow.rent, b.borrow.rent_15, "台", b.borrow.rent_e)}${ybStat("還車站 · 可還", b.give.name, b.give.ret, b.give.ret_15, "格")}</div>${rel}${btn}</div>`);
     }
   }
   if (!rows.length) return `<section class="card yb"><h2>YouBike 借還車預測</h2><p class="small muted">這趟的首末段都太近，或附近沒有 YouBike 站，建議走路。</p></section>`;
