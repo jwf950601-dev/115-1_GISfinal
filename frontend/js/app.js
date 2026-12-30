@@ -182,6 +182,52 @@ function summaryCard(t) {
     <p>大眾運輸比機車${diff > 0 ? "慢" : "快"} <b class="num">${Math.abs(Math.round(diff))}</b> 分鐘，其中首末段共 <b class="num">${Math.round(t.mile)}</b> 分，佔 <b class="num">${Math.round(t.mile / t.total * 100)}%</b>。</p>
     ${carbonText(t.carbon)}</section>`;
 }
+// ---------- 哪個比較值得：使用者自己調權重 ----------
+// 每一項都是「越少越好」，大眾運輸的得分＝機車的值 ÷（兩者相加）：兩邊一樣是 0.5，大眾運輸只有機車一半就是 0.67。
+// 總分＝各項得分依權重加權平均 × 100；機車總分＝100 − 大眾運輸。
+const CRITERIA = [
+  { key: "time", name: "時間", unit: "分", get: t => [t.total, t.moto] },
+  { key: "co2", name: "碳排", unit: "g", get: t => [t.carbon.transit_g, t.carbon.moto_g] },
+  { key: "safe", name: "沿線事故", unit: "件", get: t => [t.safety.transit_crashes, t.safety.moto_crashes] },
+];
+const PRESETS = { 平均: { time: 1, co2: 1, safe: 1 }, 重視時間: { time: 4, co2: 1, safe: 1 }, 重視減碳: { time: 1, co2: 4, safe: 1 }, 重視安全: { time: 1, co2: 1, safe: 4 } };
+state.w = (() => { try { return { ...PRESETS.平均, ...JSON.parse(localStorage.getItem("lastmile-weights") || "{}") }; } catch { return { ...PRESETS.平均 }; } })();
+function worth(t) {
+  const rows = CRITERIA.map(c => {
+    const [a, b] = c.get(t);
+    return { ...c, a: Math.round(a), b: Math.round(b), s: a + b > 0 ? b / (a + b) : 0.5 };
+  });
+  const sw = rows.reduce((s, r) => s + state.w[r.key], 0);
+  const score = sw ? Math.round(rows.reduce((s, r) => s + state.w[r.key] * r.s, 0) / sw * 100) : 50;
+  return { rows, score };
+}
+function worthHtml(t) {
+  const { rows, score } = worth(t);
+  const verdict = score > 50 ? "大眾運輸比較值得" : score < 50 ? "騎機車比較值得" : "兩者差不多";
+  return `<div class="cb"><span>大眾運輸</span><div class="track"><i style="width:${score}%;background:var(--walk)"></i></div><b class="num">${score} 分</b></div>
+    <div class="cb"><span>騎機車</span><div class="track"><i style="width:${100 - score}%;background:var(--moto)"></i></div><b class="num">${100 - score} 分</b></div>
+    <p>依你的權重：<b>${verdict}</b></p>
+    <p class="small">${rows.map(r => `${r.name}：大眾運輸 <b class="num">${r.a}</b>、機車 <b class="num">${r.b}</b> ${r.unit}`).join("　")}</p>`;
+}
+function weightCard(t) {
+  if (!t.safety || !t.carbon) return "";
+  return `<section class="card"><h3>哪個比較值得？</h3>
+    <p class="small muted">「值得」因人而異：拉動滑桿，設定你在意的程度（0＝不在意，5＝很在意）。</p>
+    <div class="chooser presets">${Object.keys(PRESETS).map(k => `<button type="button" data-preset="${k}">${k}</button>`).join("")}</div>
+    ${CRITERIA.map(c => `<label class="wt"><span>${c.name}</span><input type="range" min="0" max="5" step="1" value="${state.w[c.key]}" data-w="${c.key}"><b class="num" id="wv-${c.key}">${state.w[c.key]}</b></label>`).join("")}
+    <div id="worth">${worthHtml(t)}</div>
+    <p class="small muted">每一項越少越好，兩邊各占的比例依權重加總成 100 分。沿線事故：大眾運輸只算走路、騎車的首末段（行人、自行車事故），機車算整條路線 30 m 內的全部事故（${t.safety.year} 年 A1、A2），只是粗略比較，不是事故率；YouBike 借不借得到沒有算進分數，請看下方各段。</p></section>`;
+}
+function bindWeights() {
+  const save = () => { try { localStorage.setItem("lastmile-weights", JSON.stringify(state.w)); } catch { /* 無痕模式存不了，沒關係 */ } };
+  const update = () => {
+    for (const c of CRITERIA) { const i = document.querySelector(`[data-w="${c.key}"]`); if (i) i.value = state.w[c.key]; const v = $(`wv-${c.key}`); if (v) v.textContent = state.w[c.key]; }
+    const box = $("worth"); if (box && state.trip) box.innerHTML = worthHtml(state.trip);
+    save();
+  };
+  for (const i of document.querySelectorAll("[data-w]")) i.addEventListener("input", () => { state.w[i.dataset.w] = +i.value; update(); });
+  for (const b of document.querySelectorAll("[data-preset]")) b.addEventListener("click", () => { state.w = { ...PRESETS[b.dataset.preset] }; update(); });
+}
 // 碳排：捷運係數含生命週期、機車只算排氣管，對機車有利，所以「少排」是保守估計
 function carbonText(c) {
   if (!c) return "";
@@ -194,9 +240,9 @@ function carbonText(c) {
 function renderPanel() {
   let h = pointsCard();
   const t = state.trip;
-  if (t) h += (t.legs.every(l => !l.error) ? summaryCard(t) : "") + t.legs.map(l => legCard(l, t.legs.length)).join("");
+  if (t) h += (t.legs.every(l => !l.error) ? summaryCard(t) + weightCard(t) : "") + t.legs.map(l => legCard(l, t.legs.length)).join("");
   $("panel").innerHTML = h;
-  bind();
+  bind(); bindWeights();
 }
 function drawMap() {
   layer.clearLayers();

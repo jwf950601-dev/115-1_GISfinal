@@ -220,10 +220,15 @@ def trip(points, choices=None, rain=False, live=lambda uid: None):
                          "co2": first["co2"] + rail["co2"] + last["co2"], "moto_co2": moto_co2})
     ok = [l for l in legs if "error" not in l]
     co2, moto_co2 = sum(l["co2"] for l in ok), sum(l["moto_co2"] for l in ok)
+    # 沿線事故（權重比較用）：大眾運輸只算走路、騎車的首末段（搭軌道、搭公車不算）；機車算整條路線的全部事故
+    mile_crash = lambda m: (m.get("slow") or {}).get("crashes", 0)
+    transit_crash = sum(0 if l["direct"] else mile_crash(l["first"]) + mile_crash(l["last"]) for l in ok)
+    moto_crash = sum((safety.profile(l["moto"]["path"], "moto") or {}).get("crashes", 0) for l in ok if l["moto"])
     return {
         "legs": legs,
         "total": sum(l["total"] for l in ok), "mile": sum(l["mile"] for l in ok), "ride": sum(l["ride"] for l in ok),
         "moto": sum(l["moto"]["mins"] for l in legs if l["moto"]),
         "carbon": {"transit_g": round(co2), "moto_g": round(moto_co2), "saved_g": round(moto_co2 - co2),
                    "draft": list(config.CARBON_TODO)},
+        "safety": {"transit_crashes": transit_crash, "moto_crashes": moto_crash, "year": safety.data()["raw"]["crash_year"]},
     }
